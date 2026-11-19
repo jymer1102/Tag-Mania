@@ -32,7 +32,7 @@
 
 body {
     font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    background-color: #0d0d11;
+    background-color: #0a0a0c;
     background-image:
         radial-gradient(circle at 15% 0%, rgba(30, 86, 224, 0.08), transparent 40%),
         radial-gradient(circle at 85% 20%, rgba(30, 86, 224, 0.05), transparent 35%);
