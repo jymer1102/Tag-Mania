@@ -249,6 +249,16 @@ button, input, select, a, [role="button"],
     box-shadow: 0 4px 10px rgba(0,0,0,0.3), 0 0 20px var(--accent-glow);
 }
 
+#login-error {
+    display: none;
+    width: 100%;
+    margin: -16px 0 18px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ff6b6b;
+    text-align: left;
+}
+
 #login-screen button {
     width: 100%;
     padding: 15px;
