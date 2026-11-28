@@ -16,6 +16,11 @@ let tagCooldown = 0;
 const BOT_ID = "SERVER_BOT_999";
 const FIXED_RADIUS = 14; 
 const wallThickness = 16;
+const DEFAULT_COLOR = "#4faafe";
+const SUGGESTED_COLORS = [
+    "#4faafe", "#ff9f43", "#1dd1a1", "#feca57", "#a55eea", "#ff6b81",
+    "#48dbfb", "#badc58", "#e056fd", "#f78fb3", "#7ed6df", "#f8a5c2"
+];
 
 const mazeGrid = [
     [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
@@ -125,6 +130,28 @@ function checkLineOfSight(x1, y1, x2, y2) {
     return true;
 }
 
+function normalizeColor(color) {
+    return (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) ? color.toLowerCase() : DEFAULT_COLOR;
+}
+
+// True if any player (or the bot) other than `exceptId` is already using this color.
+function isColorTaken(color, exceptId) {
+    return Object.values(activePlayers).some(p =>
+        p.id !== exceptId && String(p.color).toLowerCase() === color
+    );
+}
+
+function suggestFreeColor(exceptId) {
+    for (let c of SUGGESTED_COLORS) {
+        if (!isColorTaken(c, exceptId)) return c;
+    }
+    let c;
+    do {
+        c = '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+    } while (isColorTaken(c, exceptId));
+    return c;
+}
+
 function ensureSomeoneIsIt() {
     let ids = Object.keys(activePlayers);
     if (ids.length === 0) return;
@@ -194,11 +221,21 @@ function tryMoveBot(bot, nextX, nextY) {
 }
 
 io.on('connection', (socket) => {
-    socket.on('playerJoin', (data) => {
-        activePlayers[socket.id] = { id: socket.id, name: data.name || "Player", color: data.color || "#007bff", x: 60, y: 60, radius: FIXED_RADIUS, isIt: false };
+    socket.on('playerJoin', (data, ack) => {
+        const reply = typeof ack === 'function' ? ack : () => {};
+        data = data || {};
+        const color = normalizeColor(data.color);
+
+        if (isColorTaken(color, socket.id)) {
+            reply({ ok: false, reason: 'color_taken', suggestedColor: suggestFreeColor(socket.id) });
+            return;
+        }
+
+        activePlayers[socket.id] = { id: socket.id, name: data.name || "Player", color: color, x: 60, y: 60, radius: FIXED_RADIUS, isIt: false };
         handleBotSpawningAndRemoval();
         io.emit('systemMessage', `<i class="fa-solid fa-bullhorn"></i> ${activePlayers[socket.id].name} joined the arena!`);
         io.emit('syncPlayers', activePlayers);
+        reply({ ok: true, color: color });
     });
 
     socket.on('playerMove', (data) => {
