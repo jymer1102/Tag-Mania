@@ -214,20 +214,22 @@ socket.on('connect', () => {
             players[myId].id = myId;
             if (previousId !== myId) delete players[previousId];
         }
-        socket.timeout(8000).emit('playerJoin', {
+        socket.timeout(3000).emit('playerJoin', {
             name: myUsername,
             color: myChosenColor,
             radius: FIXED_RADIUS
         }, (err, res) => {
-            if (err || !res || !res.ok) {
-                const colorTaken = res && res.reason === 'color_taken';
+            // Only bounce back to login on an explicit rejection; no reply
+            // just means an older server that doesn't confirm joins.
+            if (res && !res.ok) {
+                const colorTaken = res.reason === 'color_taken';
                 if (colorTaken && res.suggestedColor) {
                     const picker = document.getElementById('color-picker');
                     if (picker) picker.value = res.suggestedColor;
                 }
                 showLoginScreen(colorTaken
                     ? 'That color is already taken. Pick another one to rejoin.'
-                    : 'Lost connection to the arena. Please rejoin.');
+                    : 'Could not rejoin the arena. Please join again.');
             }
         });
     }
@@ -335,19 +337,22 @@ if (startBtn) {
         setLoginError('');
         joinPending = true;
 
-        socket.timeout(8000).emit('playerJoin', {
+        socket.timeout(3000).emit('playerJoin', {
             name: chosenName,
             color: chosenColor,
             radius: FIXED_RADIUS
         }, (err, res) => {
             joinPending = false;
 
-            if (err || !res) {
+            // No reply while still connected means the server is an older version
+            // that doesn't confirm joins. It has still registered the player, so
+            // just join (color uniqueness is only enforced by the updated server).
+            if (err && !socket.connected) {
                 setLoginError("Couldn't reach the arena server. Please try again.");
                 return;
             }
 
-            if (!res.ok) {
+            if (res && !res.ok) {
                 if (res.reason === 'color_taken') {
                     if (colorPicker && res.suggestedColor) colorPicker.value = res.suggestedColor;
                     setLoginError('That color is already taken by another player. We picked a free one for you.');
