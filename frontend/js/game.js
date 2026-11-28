@@ -491,7 +491,7 @@ function gameLoop() {
             ctx.fillStyle = p.isIt ? '#dc3545' : p.color;
             ctx.fill();
             ctx.lineWidth = 2;
-            ctx.strokeStyle = p.isIt ? '#000' : '#fff';
+            ctx.strokeStyle = p.isIt ? '#4faafe' : '#fff';
             ctx.stroke();
             ctx.closePath();
 
