@@ -10,9 +10,9 @@
 
 :root {
     --border: rgba(255, 255, 255, 0.07);
-    --border-hover: rgba(30, 86, 224, 0.85);
-    --accent-bright: #4FA9FF;
-    --accent-glow: rgba(30, 86, 224, 0.35);
+    --border-hover: #4faafe;
+    --accent-bright: #4faafe;
+    --accent-glow: rgba(79, 170, 254, 0.35);
     --bg-card-from: #131318;
     --bg-card-to: #17171d;
     --text-3: #6c6c75;
