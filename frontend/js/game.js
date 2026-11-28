@@ -7,7 +7,7 @@ const socket = window.socket;
 
 let myId = null;
 let myUsername = "Player";
-let myChosenColor = "#007bff";
+let myChosenColor = "#4faafe";
 let isPlaying = false;
 let tagCooldown = 0; 
 let players = {}; 
@@ -214,10 +214,21 @@ socket.on('connect', () => {
             players[myId].id = myId;
             if (previousId !== myId) delete players[previousId];
         }
-        socket.emit('playerJoin', {
+        socket.timeout(8000).emit('playerJoin', {
             name: myUsername,
             color: myChosenColor,
             radius: FIXED_RADIUS
+        }, (err, res) => {
+            if (err || !res || !res.ok) {
+                const colorTaken = res && res.reason === 'color_taken';
+                if (colorTaken && res.suggestedColor) {
+                    const picker = document.getElementById('color-picker');
+                    if (picker) picker.value = res.suggestedColor;
+                }
+                showLoginScreen(colorTaken
+                    ? 'That color is already taken. Pick another one to rejoin.'
+                    : 'Lost connection to the arena. Please rejoin.');
+            }
         });
     }
 });
@@ -282,44 +293,93 @@ socket.on('systemMessage', (msg) => {
     }
 });
 
+function setLoginError(message) {
+    const el = document.getElementById('login-error');
+    if (!el) return;
+    el.textContent = message || '';
+    el.style.display = message ? 'block' : 'none';
+}
+
+function showGameScreen() {
+    const loginScreen = document.getElementById('login-screen');
+    const gameContainer = document.getElementById('game-container');
+    if (loginScreen) loginScreen.style.setProperty('display', 'none', 'important');
+    if (gameContainer) gameContainer.style.setProperty('display', 'flex', 'important');
+}
+
+function showLoginScreen(message) {
+    isPlaying = false;
+    players = {};
+    tagCooldown = 0;
+    resetJoystick();
+    const loginScreen = document.getElementById('login-screen');
+    const gameContainer = document.getElementById('game-container');
+    if (gameContainer) gameContainer.style.removeProperty('display');
+    if (loginScreen) loginScreen.style.removeProperty('display');
+    setLoginError(message);
+}
+
+let joinPending = false;
+
 const startBtn = document.getElementById('start-btn');
 if (startBtn) {
     startBtn.addEventListener('click', () => {
         if (!myId) return alert("Connecting to server...");
+        if (joinPending) return;
+
         const nameInput = document.getElementById('username-input')?.value.trim();
-        if (nameInput) myUsername = nameInput;
-        
         const colorPicker = document.getElementById('color-picker');
-        if (colorPicker) myChosenColor = colorPicker.value;
+        const chosenName = nameInput || myUsername;
+        const chosenColor = colorPicker ? colorPicker.value : myChosenColor;
 
-        const loginScreen = document.getElementById('login-screen');
-        const gameContainer = document.getElementById('game-container');
-        if (loginScreen) loginScreen.style.display = 'none';
-        if (gameContainer) gameContainer.style.display = 'block';
-        
-        let spawnPixel = tileSize * 1.5;
-        players[myId] = {
-            id: myId,
-            name: myUsername,
-            color: myChosenColor,
-            radius: dynamicRadius, 
-            x: spawnPixel,
-            y: spawnPixel,
-            isIt: false
-        };
+        setLoginError('');
+        joinPending = true;
 
-        socket.emit('playerJoin', {
-            name: myUsername,
-            color: myChosenColor,
+        socket.timeout(8000).emit('playerJoin', {
+            name: chosenName,
+            color: chosenColor,
             radius: FIXED_RADIUS
+        }, (err, res) => {
+            joinPending = false;
+
+            if (err || !res) {
+                setLoginError("Couldn't reach the arena server. Please try again.");
+                return;
+            }
+
+            if (!res.ok) {
+                if (res.reason === 'color_taken') {
+                    if (colorPicker && res.suggestedColor) colorPicker.value = res.suggestedColor;
+                    setLoginError('That color is already taken by another player. We picked a free one for you.');
+                } else {
+                    setLoginError("Couldn't join the arena. Please try again.");
+                }
+                return;
+            }
+
+            myUsername = chosenName;
+            myChosenColor = chosenColor;
+
+            showGameScreen();
+
+            let spawnPixel = tileSize * 1.5;
+            players[myId] = {
+                id: myId,
+                name: myUsername,
+                color: myChosenColor,
+                radius: dynamicRadius,
+                x: spawnPixel,
+                y: spawnPixel,
+                isIt: false
+            };
+            isPlaying = true;
         });
-        isPlaying = true;
     });
 }
 
 function gameLoop() {
     if (isPlaying && players[myId]) {
-        ctx.fillStyle = '#222';
+        ctx.fillStyle = '#0a0a0c';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         let me = players[myId];
@@ -426,7 +486,7 @@ function gameLoop() {
             ctx.fillStyle = p.isIt ? '#dc3545' : p.color;
             ctx.fill();
             ctx.lineWidth = 2;
-            ctx.strokeStyle = '#fff';
+            ctx.strokeStyle = p.isIt ? '#000' : '#fff';
             ctx.stroke();
             ctx.closePath();
 
@@ -481,7 +541,7 @@ function gameLoop() {
             ctx.fillText(cleanName, renderX, renderY - dynamicRadius - 4);
         }
     } else if (!isPlaying) {
-        ctx.fillStyle = '#222';
+        ctx.fillStyle = '#0a0a0c';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
 
