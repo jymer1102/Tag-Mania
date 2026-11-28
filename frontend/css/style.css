@@ -261,24 +261,24 @@ button, input, select, a, [role="button"],
 
 #login-screen button {
     width: 100%;
-    padding: 15px;
-    font-size: 16px;
+    height: 38px;
+    padding: 0 15px;
+    font-size: 14px;
     font-weight: bold;
     text-transform: uppercase;
     letter-spacing: 1px;
-    background: linear-gradient(135deg, #007bff, #0056b3);
-    color: #fff;
+    background: rgba(79, 170, 254, 0.08);
+    color: #4faafe;
     cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
-    border: 1px solid transparent;
+    border: 1px solid #4faafe;
     border-radius: 10px;
-    box-shadow: 0 4px 15px rgba(0, 123, 255, 0.4);
-    transition: background 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.25s var(--ease), border-color 0.25s var(--ease);
+    box-shadow: none;
+    transition: background 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.25s var(--ease), color 0.2s var(--ease);
 }
 #login-screen button:hover {
-    background: linear-gradient(135deg, #0056b3, #004085);
+    background: rgba(79, 170, 254, 0.18);
     transform: translateY(-1px);
-    border-color: var(--border-hover);
-    box-shadow: 0 6px 20px rgba(0, 123, 255, 0.6), 0 0 20px var(--accent-glow);
+    box-shadow: 0 0 20px var(--accent-glow);
 }
 #login-screen button:disabled {
     background: #2a2a35;
