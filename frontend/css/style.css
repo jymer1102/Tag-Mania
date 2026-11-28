@@ -309,10 +309,11 @@ button, input, select, a, [role="button"],
     padding: 0;
 }
 canvas {
-    border: 4px solid var(--border-hover);
+    background-color: #0a0a0c;
+    border: 4px solid #4faafe;
     border-radius: 12px;
     display: block;
-    box-shadow: 0 12px 36px rgba(0,0,0,0.7), 0 0 20px var(--accent-glow);
+    box-shadow: 0 12px 36px rgba(0,0,0,0.7), 0 0 20px rgba(79, 170, 254, 0.35);
     margin: 0 auto;
 }
 
@@ -378,10 +379,10 @@ canvas {
 #joystick-stick {
     width: 42px;
     height: 42px;
-    background: #007bff;
+    background: #4faafe;
     border-radius: 50%;
     position: absolute;
     top: 29px;
     left: 29px;
-    box-shadow: 0 4px 12px rgba(0,123,255,0.5);
+    box-shadow: 0 4px 12px rgba(79, 170, 254, 0.5);
 }
