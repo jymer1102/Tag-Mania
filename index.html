@@ -5,17 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Tag Mania</title>
     
-    <!-- Social Preview Meta Tags -->
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="Tag Mania">
-    <meta property="og:description" content="Play Tag Mania!">
-    <meta property="og:image" content="https://tag-mania.jymer1102.com/favicon.png">
-    <meta property="og:url" content="https://tag-mania.jymer1102.com">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Tag Mania">
-    <meta name="twitter:description" content="Play Tag Mania!">
-    <meta name="twitter:image" content="https://tag-mania.jymer1102.com/favicon.png">
-
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="favicon.png">
     <link rel="icon" sizes="192x192" href="favicon.png">
@@ -53,7 +42,8 @@
         </div>
         
         <label for="color-picker">CUSTOM IN-GAME AVATAR COLOR</label>
-        <input type="color" id="color-picker" value="#007bff">
+        <input type="color" id="color-picker" value="#4faafe">
+        <div id="login-error" role="alert"></div>
         
         <button id="start-btn" disabled>Waiting for Server...</button>
     </div>
@@ -81,9 +71,8 @@
                 e.preventDefault();
                 return false;
             }
-            clearInterval(statusCheckInterval);
-            document.getElementById('login-screen').style.setProperty('display', 'none', 'important');
-            document.getElementById('game-container').style.setProperty('display', 'flex', 'important');
+            // Showing the game screen now happens in game.js, once the server
+            // has accepted the join (e.g. the chosen color isn't already taken).
         });
 
         const statusCheckInterval = setInterval(() => {
