@@ -46,15 +46,20 @@ body {
 }
 
 /* Custom cursors — CSS file lives at frontend/css/style.css, images live
-   at (root)/images/cursor/, so we go up two levels. */
+   at (root)/images/cursor/, so we go up two levels. The .cur files carry
+   their own hotspot, so no x/y coordinates are given here. */
 html, body {
-    cursor: url('../../images/cursor/custom-j-cursor.png') 0 0, default;
+    cursor: url('../../images/cursor/arrow.cur'), default;
 }
-#start-btn, #color-picker, #username-input, label,
-button, input, select, a, [role="button"],
-.glow-input-wrapper, .glow-input-display,
+#start-btn, #color-picker, label,
+button, select, a, [role="button"],
 #joystick-zone, #joystick-stick {
-    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
+    cursor: url('../../images/cursor/pointer.cur'), pointer;
+}
+/* Text field: the real input is an invisible overlay on top of the display
+   div, so the cursor has to be set on the input itself. */
+#username-input, .glow-input-wrapper, .glow-input-display {
+    cursor: url('../../images/cursor/text-select.cur'), text;
 }
 
 /* While the joystick is being dragged, force the move cursor everywhere so it
@@ -182,7 +187,7 @@ body.joystick-dragging * {
     outline: none;
     opacity: 0;
     z-index: 2;
-    cursor: text;
+    cursor: url('../../images/cursor/text-select.cur'), text;
 }
 
 .glow-input-display {
@@ -238,7 +243,7 @@ body.joystick-dragging * {
     width: 100%;
     height: 48px;
     border-radius: 10px;
-    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
+    cursor: url('../../images/cursor/pointer.cur'), pointer;
     background: none;
     margin-bottom: 28px;
 }
@@ -277,7 +282,7 @@ body.joystick-dragging * {
     letter-spacing: 1px;
     background: rgba(79, 170, 254, 0.08);
     color: #4faafe;
-    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
+    cursor: url('../../images/cursor/pointer.cur'), pointer;
     border: 1px solid #4faafe;
     border-radius: 10px;
     box-shadow: none;
@@ -291,7 +296,7 @@ body.joystick-dragging * {
 #login-screen button:disabled {
     background: #2a2a35;
     color: #5a5a6a;
-    cursor: not-allowed;
+    cursor: url('../../images/cursor/unavailable.cur'), not-allowed;
     box-shadow: none;
     transform: none;
     border-color: transparent;
