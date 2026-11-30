@@ -130,6 +130,14 @@ function checkLineOfSight(x1, y1, x2, y2) {
     return true;
 }
 
+// Names are broadcast to every client and rendered as HTML in the notification
+// box, so strip anything that could be markup and enforce the 30-char limit
+// server-side (the input's maxlength is only a client-side hint).
+function sanitizeName(name) {
+    const clean = String(name == null ? '' : name).replace(/[<>&"'`]/g, '').trim().slice(0, 30);
+    return clean || "Player";
+}
+
 function normalizeColor(color) {
     return (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) ? color.toLowerCase() : DEFAULT_COLOR;
 }
@@ -231,7 +239,7 @@ io.on('connection', (socket) => {
             return;
         }
 
-        activePlayers[socket.id] = { id: socket.id, name: data.name || "Player", color: color, x: 60, y: 60, radius: FIXED_RADIUS, isIt: false };
+        activePlayers[socket.id] = { id: socket.id, name: sanitizeName(data.name), color: color, x: 60, y: 60, radius: FIXED_RADIUS, isIt: false };
         handleBotSpawningAndRemoval();
         io.emit('systemMessage', `<i class="fa-solid fa-bullhorn"></i> ${activePlayers[socket.id].name} joined the arena!`);
         io.emit('syncPlayers', activePlayers);
@@ -239,6 +247,7 @@ io.on('connection', (socket) => {
     });
 
     socket.on('playerMove', (data) => {
+        if (!data || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
         if (activePlayers[socket.id]) {
             activePlayers[socket.id].x = data.x;
             activePlayers[socket.id].y = data.y;
