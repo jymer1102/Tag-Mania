@@ -1,26 +1,13 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-// --- ACCENT COLOR ---
-// The accent lives in ONE place: --accent at the top of frontend/css/style.css.
-// It is read here so the canvas "it" outline and the default avatar color stay in sync.
-// A throwaway canvas converts whatever CSS color is used (#abc, hsl(), a name...) to
-// "#rrggbb", the format <input type="color"> and the server both require.
-const ACCENT_COLOR = (() => {
-    const probe = document.createElement('canvas').getContext('2d');
-    probe.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-    return probe.fillStyle;
-})();
-const defaultColorPicker = document.getElementById('color-picker');
-if (defaultColorPicker) defaultColorPicker.value = ACCENT_COLOR;
-
 // --- CONNECT TO MULTIPLAYER SERVER ---
 window.socket = io("https://tag-mania.onrender.com");
 const socket = window.socket;
 
 let myId = null;
 let myUsername = "Player";
-let myChosenColor = ACCENT_COLOR;
+let myChosenColor = "#4faafe";
 let isPlaying = false;
 let tagCooldown = 0; 
 let players = {}; 
@@ -132,13 +119,16 @@ window.addEventListener('keyup', (e) => {
 if (joystickZone) {
     joystickZone.addEventListener('touchstart', (e) => {
         joystickActive = true;
+        document.body.classList.add('joystick-dragging');
         const rect = joystickZone.getBoundingClientRect();
         joystickStartX = rect.left + rect.width / 2;
         joystickStartY = rect.top + rect.height / 2;
     });
 
     joystickZone.addEventListener('mousedown', (e) => {
+        e.preventDefault(); // avoid text/image selection while dragging
         joystickActive = true;
+        document.body.classList.add('joystick-dragging');
         const rect = joystickZone.getBoundingClientRect();
         joystickStartX = rect.left + rect.width / 2;
         joystickStartY = rect.top + rect.height / 2;
@@ -182,6 +172,7 @@ function handleJoystickMove(clientX, clientY) {
 
 function resetJoystick() {
     joystickActive = false;
+    document.body.classList.remove('joystick-dragging');
     if (joystickStick) joystickStick.style.transform = 'translate(0px, 0px)';
     moveX = 0;
     moveY = 0;
@@ -504,7 +495,7 @@ function gameLoop() {
             ctx.fillStyle = p.isIt ? '#dc3545' : p.color;
             ctx.fill();
             ctx.lineWidth = 2;
-            ctx.strokeStyle = p.isIt ? ACCENT_COLOR : '#fff';
+            ctx.strokeStyle = p.isIt ? '#4faafe' : '#fff';
             ctx.stroke();
             ctx.closePath();
 
