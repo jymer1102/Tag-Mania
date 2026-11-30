@@ -48,7 +48,10 @@ const FIXED_RADIUS = 14;
 const FA_CANVAS_FONT = '900 11px "Font Awesome 6 Free", "Font Awesome 5 Free", "FontAwesome", sans-serif';
 
 function resizeCanvas() {
-    let size = Math.min(window.innerWidth, window.innerHeight * 0.60);
+    // Leave room below the arena for the joystick (100px + gaps) so they never overlap.
+    const JOYSTICK_ROOM = 270;
+    let size = Math.min(window.innerWidth, window.innerHeight * 0.60, window.innerHeight - JOYSTICK_ROOM);
+    size = Math.max(200, size);
     canvas.width = size;
     canvas.height = size;
     
@@ -80,7 +83,21 @@ function resizeCanvas() {
         }
     }
 }
-window.addEventListener('resize', resizeCanvas);
+// Places the joystick just under the arena, centered in the free space below it.
+// Looks the element up itself because this can run before joystickZone is declared.
+function positionJoystick() {
+    const zone = document.getElementById('joystick-zone');
+    if (!zone) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.height) return; // game screen still hidden; showGameScreen() calls this again
+    const zoneHeight = zone.offsetHeight || 100;
+    const free = window.innerHeight - rect.bottom;
+    const gap = Math.min(28, Math.max(12, (free - zoneHeight) / 2));
+    zone.style.bottom = 'auto';
+    zone.style.top = (rect.bottom + gap) + 'px';
+}
+
+window.addEventListener('resize', () => { resizeCanvas(); positionJoystick(); });
 resizeCanvas();
 
 window.addEventListener('beforeunload', () => {
@@ -92,7 +109,6 @@ const joystickStick = document.getElementById('joystick-stick');
 
 if (joystickZone) {
     joystickZone.style.position = "absolute";
-    joystickZone.style.bottom = "8%";
     joystickZone.style.left = "50%";
     joystickZone.style.transform = "translateX(-50%)";
 }
@@ -323,6 +339,7 @@ function showGameScreen() {
     const gameContainer = document.getElementById('game-container');
     if (loginScreen) loginScreen.style.setProperty('display', 'none', 'important');
     if (gameContainer) gameContainer.style.setProperty('display', 'flex', 'important');
+    positionJoystick();
 }
 
 function showLoginScreen(message) {
