@@ -4,30 +4,15 @@
   language (glow, borders, gradients, cursors). In-game elements
   (#game-container, canvas, #notification-box, #status-box, joystick)
   are copied from the original inline styles unchanged.
-
-  THEME COLOR: the blue accent lives in ONE place, --accent, the first
-  line inside :root below. Change it there and everything follows: the
-  sign-in card, buttons, glows, caret, game border, "it" outline,
-  joystick, default avatar color, and the 404 page.
   ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {
-    /* >>> THEME COLOR: change this ONE value to recolor every accent <<< */
-    --accent: #4faafe;
-
-    /* Derived from --accent, no need to edit these */
-    --accent-bright: var(--accent);
-    --accent-glow: color-mix(in srgb, var(--accent) 35%, transparent);
-    --accent-glow-strong: color-mix(in srgb, var(--accent) 50%, transparent);
-    --accent-shadow: color-mix(in srgb, var(--accent) 30%, transparent);
-    --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
-    --accent-tint-1: color-mix(in srgb, var(--accent) 8%, transparent);
-    --accent-tint-2: color-mix(in srgb, var(--accent) 5%, transparent);
-    --border-hover: var(--accent);
-
     --border: rgba(255, 255, 255, 0.07);
+    --border-hover: #4faafe;
+    --accent-bright: #4faafe;
+    --accent-glow: rgba(79, 170, 254, 0.35);
     --bg-card-from: #131318;
     --bg-card-to: #17171d;
     --text-3: #6c6c75;
@@ -35,14 +20,6 @@
     --font-mono: 'JetBrains Mono', monospace;
     --radius-lg: 16px;
     --ease: cubic-bezier(0.22, 0.8, 0.28, 1);
-
-    /* Cursors. Paths are relative to this file (frontend/css/ -> ../../images/cursor/).
-       Each .cur carries its own hotspot; the keyword after the comma is the fallback. */
-    --cursor-default: url('../../images/cursor/arrow.cur'), default;
-    --cursor-pointer: url('../../images/cursor/pointer.cur'), pointer;
-    --cursor-text: url('../../images/cursor/text-select.cur'), text;
-    --cursor-move: url('../../images/cursor/move.cur'), move;
-    --cursor-progress: url('../../images/cursor/working-in-background.cur'), progress;
 }
 
 * {
@@ -57,8 +34,8 @@ body {
     font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     background-color: #0a0a0c;
     background-image:
-        radial-gradient(circle at 15% 0%, var(--accent-tint-1), transparent 40%),
-        radial-gradient(circle at 85% 20%, var(--accent-tint-2), transparent 35%);
+        radial-gradient(circle at 15% 0%, rgba(30, 86, 224, 0.08), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(30, 86, 224, 0.05), transparent 35%);
     color: #fff;
     display: flex;
     flex-direction: column;
@@ -68,21 +45,24 @@ body {
     overflow: hidden;
 }
 
-/* Custom cursors. Everything inherits the arrow from <html>; only the
-   elements whose browser default differs (links, buttons, inputs...) are
-   listed below. Keep ID selectors out of these lists: they would outrank
-   the :disabled rule further down. */
+/* Custom cursors — CSS file lives at frontend/css/style.css, images live
+   at (root)/images/cursor/, so we go up two levels. */
 html, body {
-    cursor: var(--cursor-default);
+    cursor: url('../../images/cursor/custom-j-cursor.png') 0 0, default;
 }
-a, button, select, label, [role="button"], input[type="color"] {
-    cursor: var(--cursor-pointer);
-}
-.glow-input-wrapper, .glow-input-display, .glow-input-hidden {
-    cursor: var(--cursor-text);
-}
+#start-btn, #color-picker, #username-input, label,
+button, input, select, a, [role="button"],
+.glow-input-wrapper, .glow-input-display,
 #joystick-zone, #joystick-stick {
-    cursor: var(--cursor-move);
+    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
+}
+
+/* While the joystick is being dragged, force the move cursor everywhere so it
+   doesn't flip back to the pointer/default when the mouse leaves the joystick. */
+body.joystick-dragging,
+body.joystick-dragging * {
+    cursor: url('../../images/cursor/move.cur'), move !important;
+    user-select: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -202,6 +182,7 @@ a, button, select, label, [role="button"], input[type="color"] {
     outline: none;
     opacity: 0;
     z-index: 2;
+    cursor: text;
 }
 
 .glow-input-display {
@@ -257,6 +238,7 @@ a, button, select, label, [role="button"], input[type="color"] {
     width: 100%;
     height: 48px;
     border-radius: 10px;
+    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
     background: none;
     margin-bottom: 28px;
 }
@@ -293,22 +275,23 @@ a, button, select, label, [role="button"], input[type="color"] {
     font-weight: bold;
     text-transform: uppercase;
     letter-spacing: 1px;
-    background: var(--accent-tint-1);
-    color: var(--accent);
-    border: 1px solid var(--accent);
+    background: rgba(79, 170, 254, 0.08);
+    color: #4faafe;
+    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
+    border: 1px solid #4faafe;
     border-radius: 10px;
     box-shadow: none;
     transition: background 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.25s var(--ease), color 0.2s var(--ease);
 }
 #login-screen button:hover {
-    background: var(--accent-soft);
+    background: rgba(79, 170, 254, 0.18);
     transform: translateY(-1px);
     box-shadow: 0 0 20px var(--accent-glow);
 }
 #login-screen button:disabled {
     background: #2a2a35;
     color: #5a5a6a;
-    cursor: var(--cursor-progress); /* only disabled while waiting for the server */
+    cursor: not-allowed;
     box-shadow: none;
     transform: none;
     border-color: transparent;
@@ -335,10 +318,10 @@ a, button, select, label, [role="button"], input[type="color"] {
 }
 canvas {
     background-color: #0a0a0c;
-    border: 4px solid var(--accent);
+    border: 4px solid #4faafe;
     border-radius: 12px;
     display: block;
-    box-shadow: 0 12px 36px rgba(0,0,0,0.7), 0 0 20px var(--accent-glow);
+    box-shadow: 0 12px 36px rgba(0,0,0,0.7), 0 0 20px rgba(79, 170, 254, 0.35);
     margin: 0 auto;
 }
 
@@ -347,7 +330,7 @@ canvas {
     top: 20px;
     left: 50%;
     transform: translateX(-50%);
-    background: var(--accent);
+    background: #4faafe;
     padding: 8px 20px;
     border-radius: 8px;
     font-size: 14px;
@@ -357,7 +340,7 @@ canvas {
     transition: opacity 0.4s ease;
     z-index: 100;
     white-space: nowrap;
-    box-shadow: 0 4px 15px var(--accent-shadow);
+    box-shadow: 0 4px 15px rgba(79, 170, 254, 0.3);
 }
 
 #status-box {
@@ -378,8 +361,8 @@ canvas {
 }
 
 #status-box:hover {
-    border-color: var(--accent);
-    box-shadow: 0 4px 15px rgba(0,0,0,0.5), 0 0 20px var(--accent-glow);
+    border-color: #4faafe;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5), 0 0 20px rgba(79, 170, 254, 0.35);
 }
 
 #joystick-zone {
@@ -398,16 +381,16 @@ canvas {
 
 #joystick-zone:hover,
 #joystick-zone:active {
-    border-color: var(--accent);
-    box-shadow: 0 0 20px var(--accent-glow);
+    border-color: #4faafe;
+    box-shadow: 0 0 20px rgba(79, 170, 254, 0.35);
 }
 #joystick-stick {
     width: 42px;
     height: 42px;
-    background: var(--accent);
+    background: #4faafe;
     border-radius: 50%;
     position: absolute;
     top: 29px;
     left: 29px;
-    box-shadow: 0 4px 12px var(--accent-glow-strong);
+    box-shadow: 0 4px 12px rgba(79, 170, 254, 0.5);
 }
