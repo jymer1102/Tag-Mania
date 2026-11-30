@@ -108,12 +108,24 @@ const keysPressed = {
     ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false
 };
 
+// Single letters are lowercased so WASD still works with Caps Lock / Shift on.
+function normalizeKey(key) {
+    return key.length === 1 ? key.toLowerCase() : key;
+}
+
 window.addEventListener('keydown', (e) => {
-    if (e.key in keysPressed) keysPressed[e.key] = true;
+    const k = normalizeKey(e.key);
+    if (k in keysPressed) keysPressed[k] = true;
 });
 
 window.addEventListener('keyup', (e) => {
-    if (e.key in keysPressed) keysPressed[e.key] = false;
+    const k = normalizeKey(e.key);
+    if (k in keysPressed) keysPressed[k] = false;
+});
+
+// Don't leave keys "stuck down" if the window loses focus mid-press.
+window.addEventListener('blur', () => {
+    for (const k in keysPressed) keysPressed[k] = false;
 });
 
 if (joystickZone) {
@@ -326,6 +338,10 @@ function showLoginScreen(message) {
 }
 
 let joinPending = false;
+
+// Default avatar color (also guards against browsers restoring a stale value on reload).
+const initialColorPicker = document.getElementById('color-picker');
+if (initialColorPicker) initialColorPicker.value = myChosenColor;
 
 const startBtn = document.getElementById('start-btn');
 if (startBtn) {
