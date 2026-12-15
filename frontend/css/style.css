@@ -81,15 +81,11 @@ button, input, select, a, [role="button"],
 #joystick-zone, #joystick-stick {
     cursor: var(--cursor-pointer);
 }
-/* Places you type get the I-beam; the name field gets the pen; the color picker the crosshair. */
-input[type="text"], textarea {
-    cursor: var(--cursor-text);
-}
+/* Anywhere you type (including the username box) gets the text-select I-beam.
+   The color picker keeps the pointer from the group above. */
+input[type="text"], textarea,
 #username-input, .glow-input-wrapper, .glow-input-display {
-    cursor: var(--cursor-pen);
-}
-#color-picker {
-    cursor: var(--cursor-crosshair);
+    cursor: var(--cursor-text);
 }
 
 /* While the joystick is being dragged, force the move cursor everywhere so it
@@ -227,7 +223,7 @@ body.joystick-dragging * {
     outline: none;
     opacity: 0;
     z-index: 2;
-    cursor: var(--cursor-pen);
+    cursor: var(--cursor-text);
     user-select: text;
     -webkit-user-select: text;
 }
@@ -285,7 +281,7 @@ body.joystick-dragging * {
     width: 100%;
     height: 48px;
     border-radius: 10px;
-    cursor: var(--cursor-crosshair);
+    cursor: var(--cursor-pointer);
     background: none;
     margin-bottom: 28px;
 }
