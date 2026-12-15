@@ -1,0 +1,21 @@
+# Tag Mania
+
+> Tag Mania is a free, browser-based multiplayer tag game. Players chase each other through a maze in real time: whoever is IT must tag someone else, and the newly tagged player is frozen for 3 seconds. Games hold up to 5 players, a practice bot keeps solo players company, and friends can play together in private games with a 6-digit code. No account or download is required.
+
+Tag Mania is a hobby project by jymer1102. It is a single-page web game (HTML, CSS and JavaScript on GitHub Pages) with a real-time Socket.IO game server hosted on Render. The game has no user accounts, no chat, no ads and no analytics; usernames and avatar colors are held in server memory only while a player is connected.
+
+## Play
+- [Tag Mania](https://tag-mania.jymer1102.com/): the game itself. Choose a username and color, then join a public game or start or join a private game.
+
+## How it works
+- Public games: players are matched automatically; each game holds at most 5 players, and a new game opens when all existing ones are full.
+- Private games: one player creates a game and shares its 6-digit code; up to 5 players can join with the code.
+- Controls: WASD or arrow keys, or the on-screen joystick on touch devices.
+
+## Legal
+- [Terms of Use](https://tag-mania.jymer1102.com/terms/): rules for using the game and site.
+- [Privacy Policy](https://tag-mania.jymer1102.com/privacy/): what information is processed, which services host the game, and how long data is kept.
+- [Cookie Policy](https://tag-mania.jymer1102.com/cookies/): the browser storage the game uses and how to change your choice.
+
+## Optional
+- [Developer site](https://jymer1102.com/): other projects by jymer1102 and a way to get in touch.
