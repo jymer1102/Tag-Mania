@@ -23,6 +23,17 @@ body.legal-page {
 .legal-page button,
 .legal-page .site-footer a { user-select: none; -webkit-user-select: none; }
 
+.legal-card h1,
+.legal-card h2,
+.legal-card h3,
+.legal-card p,
+.legal-card li,
+.legal-card th,
+.legal-card td,
+.legal-card code {
+    cursor: var(--cursor-text);
+}
+
 .legal-wrap {
     max-width: 840px;
     margin: 0 auto;
