@@ -2,15 +2,111 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tag Mania</title>
-    
-    <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="apple-touch-icon" href="favicon.png">
-    <link rel="icon" sizes="192x192" href="favicon.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Tag Mania – Free Multiplayer Tag Game in Your Browser</title>
+    <meta name="description" content="Play Tag Mania free in your browser: a fast-paced multiplayer maze tag chase. Join a public game, play a bot, or start a private game with up to 5 friends.">
+    <link rel="canonical" href="https://tag-mania.jymer1102.com/">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="author" content="jymer1102">
+    <meta name="application-name" content="Tag Mania">
+    <meta name="theme-color" content="#0a0a0c">
+    <meta name="color-scheme" content="dark">
+
+    <!-- Open Graph / social sharing -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Tag Mania">
+    <meta property="og:title" content="Tag Mania – Free Multiplayer Tag Game in Your Browser">
+    <meta property="og:description" content="Play Tag Mania free in your browser: a fast-paced multiplayer maze tag chase. Join a public game, play a bot, or start a private game with up to 5 friends.">
+    <meta property="og:url" content="https://tag-mania.jymer1102.com/">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:image" content="https://tag-mania.jymer1102.com/favicon.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1206">
+    <meta property="og:image:height" content="1206">
+    <meta property="og:image:alt" content="Tag Mania: a player chased through a white-walled maze by a practice bot">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Tag Mania – Free Multiplayer Tag Game in Your Browser">
+    <meta name="twitter:description" content="Play Tag Mania free in your browser: a fast-paced multiplayer maze tag chase. Join a public game, play a bot, or start a private game with up to 5 friends.">
+    <meta name="twitter:image" content="https://tag-mania.jymer1102.com/favicon.png">
+    <meta name="twitter:image:alt" content="Tag Mania: a player chased through a white-walled maze by a practice bot">
+
+    <!-- Structured data -->
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://tag-mania.jymer1102.com/#website",
+      "url": "https://tag-mania.jymer1102.com/",
+      "name": "Tag Mania",
+      "description": "Play Tag Mania free in your browser: a fast-paced multiplayer maze tag chase. Join a public game, play a bot, or start a private game with up to 5 friends.",
+      "inLanguage": "en-US",
+      "publisher": {
+        "@id": "https://tag-mania.jymer1102.com/#developer"
+      }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://tag-mania.jymer1102.com/#developer",
+      "name": "jymer1102",
+      "url": "https://jymer1102.com/"
+    },
+    {
+      "@type": "VideoGame",
+      "@id": "https://tag-mania.jymer1102.com/#game",
+      "name": "Tag Mania",
+      "url": "https://tag-mania.jymer1102.com/",
+      "description": "Play Tag Mania free in your browser: a fast-paced multiplayer maze tag chase. Join a public game, play a bot, or start a private game with up to 5 friends.",
+      "image": "https://tag-mania.jymer1102.com/favicon.png",
+      "genre": [
+        "Arcade",
+        "Action",
+        "Multiplayer"
+      ],
+      "gamePlatform": "Web browser",
+      "operatingSystem": "Any",
+      "applicationCategory": "Game",
+      "playMode": [
+        "https://schema.org/MultiPlayer",
+        "https://schema.org/SinglePlayer"
+      ],
+      "numberOfPlayers": {
+        "@type": "QuantitativeValue",
+        "minValue": 1,
+        "maxValue": 5
+      },
+      "inLanguage": "en-US",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock"
+      },
+      "author": {
+        "@id": "https://tag-mania.jymer1102.com/#developer"
+      },
+      "isPartOf": {
+        "@id": "https://tag-mania.jymer1102.com/#website"
+      }
+    }
+  ]
+}
+    </script>
+
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/images/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
     <link rel="stylesheet" href="frontend/css/style.css">
+
+    <!-- Consent + accent theme run early so a saved color is applied before first paint -->
+    <script src="frontend/js/consent.js"></script>
+    <script src="frontend/js/theme.js"></script>
 
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
 
@@ -31,6 +127,7 @@
 
     <div id="login-screen">
         <h1>Tag Mania</h1>
+        <p class="tagline">A fast-paced multiplayer tag chase. Run, dodge and don&rsquo;t be IT. Up to 5 players per game.</p>
         <div class="server-status-wrapper" id="menu-status-label"><i class="fa-solid fa-plug"></i> CONNECTING TO ARENA SERVER...</div>
         
         <label for="username-input">CHOOSE PLAYER USERNAME</label>
@@ -42,26 +139,101 @@
         </div>
         
         <label for="color-picker">CUSTOM IN-GAME AVATAR COLOR</label>
-        <input type="color" id="color-picker" value="#4faafe" autocomplete="off">
+        <input type="color" id="color-picker" value="#4faafe">
         <div id="login-error" role="alert"></div>
         
         <button id="start-btn" disabled>Waiting for Server...</button>
+        <button id="private-btn" class="secondary" type="button" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i>&nbsp; Private Game</button>
     </div>
+
+    <noscript>
+        <p style="position:fixed;inset:auto 0 60px 0;text-align:center;padding:0 20px;color:#a3a3ac;font-size:14px;">Tag Mania is a browser game and needs JavaScript. Please enable it to play.</p>
+    </noscript>
+
+    <footer class="site-footer" aria-label="Site links">
+        <a href="/terms/">Terms of Use</a>
+        <a href="/privacy/">Privacy Policy</a>
+        <a href="/cookies/">Cookies</a>
+        <button type="button" data-cookie-settings>Cookie settings</button>
+    </footer>
 
     <div id="game-container">
         <i class="fa-solid fa-robot" style="position: absolute; opacity: 0; pointer-events: none;" aria-hidden="true"></i>
         <i class="fa-solid fa-crown" style="position: absolute; opacity: 0; pointer-events: none;" aria-hidden="true"></i>
         <i class="fa-solid fa-snowflake" style="position: absolute; opacity: 0; pointer-events: none;" aria-hidden="true"></i>
 
-        <div id="notification-box"></div>
-        <div id="status-box">Connecting...</div>
+        <button id="home-btn" class="home-btn" type="button" aria-label="Return to home" title="Home" aria-haspopup="dialog"><i class="fa-solid fa-house" aria-hidden="true"></i></button>
+
+        <div id="hud-top">
+            <div id="room-code-box" hidden>
+                <i class="fa-solid fa-lock rc-icon" aria-hidden="true"></i>
+                <span class="sr-only">Private game code</span>
+                <strong id="room-code-text">000000</strong>
+                <span id="room-count" title="Players in this game">1/5</span>
+                <button id="room-code-copy" class="icon-btn" type="button" aria-label="Copy code"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
+            </div>
+            <div id="status-box" role="status">Connecting...</div>
+            <div id="notification-box" role="status" aria-live="polite"></div>
+        </div>
         <canvas id="gameCanvas"></canvas>
         <div id="joystick-zone">
             <div id="joystick-stick"></div>
         </div>
     </div>
 
+    <!-- "Return to home?" confirmation -->
+    <div class="tm-modal" id="home-modal" role="dialog" aria-modal="true" aria-labelledby="home-modal-title" hidden>
+        <div class="tm-modal__panel">
+            <h2 id="home-modal-title">Return to home?</h2>
+            <div class="tm-modal__actions">
+                <button type="button" class="tm-btn" id="home-yes">Yes</button>
+                <button type="button" class="tm-btn tm-btn--ghost" id="home-no">No</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Private game: create or join -->
+    <div class="tm-modal" id="private-modal" role="dialog" aria-modal="true" aria-labelledby="private-title" hidden>
+        <div class="tm-modal__panel">
+            <button type="button" class="tm-modal__close" id="private-close" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            <h2 id="private-title">Private Game</h2>
+
+            <div class="pm-view" data-view="choose">
+                <p class="tm-modal__text">Play in a room of your own with up to 5 players.</p>
+                <div class="tm-modal__stack">
+                    <button type="button" class="tm-btn" id="pm-create"><i class="fa-solid fa-plus" aria-hidden="true"></i> Create a Private Game</button>
+                    <button type="button" class="tm-btn tm-btn--ghost" id="pm-join-choice"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Join a Private Game</button>
+                </div>
+            </div>
+
+            <div class="pm-view" data-view="created" hidden>
+                <p class="tm-modal__text">Share this code with your friends. Up to 5 players can join.</p>
+                <div class="code-row">
+                    <div class="code-display" id="pm-code" aria-label="Private game code">000000</div>
+                    <button type="button" class="icon-btn" id="pm-copy" aria-label="Copy code"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
+                </div>
+                <p class="copy-status" id="pm-copy-status" role="status" aria-live="polite"></p>
+                <div class="tm-modal__stack">
+                    <button type="button" class="tm-btn" id="pm-enter">Join Private Game</button>
+                    <button type="button" class="tm-btn tm-btn--ghost" id="pm-back-created">Back</button>
+                </div>
+            </div>
+
+            <div class="pm-view" data-view="join" hidden>
+                <label class="pm-label" for="pm-code-input">Enter 6-digit code</label>
+                <input type="text" id="pm-code-input" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="000000">
+                <div class="tm-modal__stack">
+                    <button type="button" class="tm-btn" id="pm-join-submit">Join</button>
+                    <button type="button" class="tm-btn tm-btn--ghost" id="pm-back-join">Back</button>
+                </div>
+            </div>
+
+            <div class="pm-error" id="pm-error" role="alert"></div>
+        </div>
+    </div>
+
     <script src="frontend/js/game.js"></script>
+    <script src="frontend/js/menu.js"></script>
     
     <script>
         let isReadyToJoin = false;
@@ -71,12 +243,13 @@
                 e.preventDefault();
                 return false;
             }
-            // Showing the game screen now happens in game.js, once the server
-            // has accepted the join (e.g. the chosen color isn't already taken).
+            // Showing the game screen happens in game.js, once the server has
+            // accepted the join (public matchmaking or a private game code).
         });
 
         const statusCheckInterval = setInterval(() => {
             const startBtn = document.getElementById('start-btn');
+            const privateBtn = document.getElementById('private-btn');
             const menuStatus = document.getElementById('menu-status-label');
             
             if (!startBtn || !menuStatus) return;
@@ -92,6 +265,7 @@
             if (isConnected) {
                 isReadyToJoin = true;
                 startBtn.removeAttribute('disabled');
+                if (privateBtn) privateBtn.removeAttribute('disabled');
                 
                 // Force button text over game.js resets
                 startBtn.innerText = "Join Arena";
@@ -103,6 +277,7 @@
             } else {
                 isReadyToJoin = false;
                 startBtn.setAttribute('disabled', 'true');
+                if (privateBtn) privateBtn.setAttribute('disabled', 'true');
                 startBtn.innerText = "Waiting for Server...";
                 
                 menuStatus.innerHTML = '<i class="fa-solid fa-plug"></i> CONNECTING TO ARENA SERVER...';
