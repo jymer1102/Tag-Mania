@@ -29,6 +29,22 @@
     --font-mono: 'JetBrains Mono', monospace;
     --radius-lg: 16px;
     --ease: cubic-bezier(0.22, 0.8, 0.28, 1);
+
+    /* Cursors: cursors.js replaces these with the pack in /images/cursor/ tinted in the
+       player's color. Until then (or if that fails) the browser's own cursors are used. */
+    --cursor-default: default;
+    --cursor-pointer: pointer;
+    --cursor-text: text;
+    --cursor-pen: text;
+    --cursor-crosshair: crosshair;
+    --cursor-move: move;
+    --cursor-wait: wait;
+    --cursor-progress: progress;
+    --cursor-not-allowed: not-allowed;
+    --cursor-ew-resize: ew-resize;
+    --cursor-ns-resize: ns-resize;
+    --cursor-nwse-resize: nwse-resize;
+    --cursor-nesw-resize: nesw-resize;
 }
 
 * {
@@ -54,23 +70,33 @@ body {
     overflow: hidden;
 }
 
-/* Custom cursors — CSS file lives at frontend/css/style.css, images live
-   at (root)/images/cursor/, so we go up two levels. */
+/* Cursors: the set in /images/cursor/, tinted with the player's color by
+   frontend/js/cursors.js (see the --cursor-* variables in :root). */
 html, body {
-    cursor: url('../../images/cursor/custom-j-cursor.png') 0 0, default;
+    cursor: var(--cursor-default);
 }
 #start-btn, #color-picker, #username-input, label,
 button, input, select, a, [role="button"],
 .glow-input-wrapper, .glow-input-display,
 #joystick-zone, #joystick-stick {
-    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
+    cursor: var(--cursor-pointer);
+}
+/* Places you type get the I-beam; the name field gets the pen; the color picker the crosshair. */
+input[type="text"], textarea {
+    cursor: var(--cursor-text);
+}
+#username-input, .glow-input-wrapper, .glow-input-display {
+    cursor: var(--cursor-pen);
+}
+#color-picker {
+    cursor: var(--cursor-crosshair);
 }
 
 /* While the joystick is being dragged, force the move cursor everywhere so it
    doesn't flip back to the pointer/default when the mouse leaves the joystick. */
 body.joystick-dragging,
 body.joystick-dragging * {
-    cursor: url('../../images/cursor/move.cur'), move !important;
+    cursor: var(--cursor-move) !important;
     user-select: none;
 }
 
@@ -201,7 +227,7 @@ body.joystick-dragging * {
     outline: none;
     opacity: 0;
     z-index: 2;
-    cursor: text;
+    cursor: var(--cursor-pen);
     user-select: text;
     -webkit-user-select: text;
 }
@@ -259,7 +285,7 @@ body.joystick-dragging * {
     width: 100%;
     height: 48px;
     border-radius: 10px;
-    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
+    cursor: var(--cursor-crosshair);
     background: none;
     margin-bottom: 28px;
 }
@@ -298,7 +324,7 @@ body.joystick-dragging * {
     letter-spacing: 1px;
     background: rgba(var(--accent-rgb), 0.08);
     color: var(--accent);
-    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
+    cursor: var(--cursor-pointer);
     border: 1px solid var(--accent);
     border-radius: 10px;
     box-shadow: none;
@@ -312,7 +338,7 @@ body.joystick-dragging * {
 #login-screen button:disabled {
     background: #2a2a35;
     color: #5a5a6a;
-    cursor: not-allowed;
+    cursor: var(--cursor-progress);   /* disabled here means "still connecting to the server" */
     box-shadow: none;
     transform: none;
     border-color: transparent;
@@ -546,12 +572,12 @@ canvas {
     background: rgba(var(--accent-rgb), 0.08);
     border: 1px solid var(--accent);
     border-radius: 10px;
-    cursor: url('../../images/cursor/custom-j-cursor-pointer.png') 0 0, pointer;
+    cursor: var(--cursor-pointer);
     transition: background 0.2s var(--ease), transform 0.2s var(--ease), box-shadow 0.25s var(--ease), color 0.2s var(--ease);
 }
 .tm-btn:hover { background: rgba(var(--accent-rgb), 0.18); transform: translateY(-1px); box-shadow: 0 0 20px var(--accent-glow); }
 .tm-btn:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
-.tm-btn:disabled { background: #2a2a35; color: #5a5a6a; border-color: transparent; box-shadow: none; transform: none; cursor: not-allowed; }
+.tm-btn:disabled { background: #2a2a35; color: #5a5a6a; border-color: transparent; box-shadow: none; transform: none; cursor: var(--cursor-wait); }   /* disabled = request in flight */
 .tm-btn--ghost { color: #d6dae2; background: transparent; border-color: rgba(255, 255, 255, 0.18); }
 .tm-btn--ghost:hover { color: var(--accent-bright); border-color: var(--border-hover); }
 
