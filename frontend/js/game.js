@@ -12,6 +12,12 @@ let isPlaying = false;
 let tagCooldown = 0; 
 let players = {}; 
 
+const MAX_PLAYERS = 5;          // per game (enforced by the server, shown in the UI)
+const MAP_UNITS = 15 * 40;      // the server's coordinate space
+let currentRoom = null;         // { code, isPrivate, count, max } for the game we're in
+let joinSession = { mode: 'public', code: null }; // how we got in (used to rejoin after a reconnect)
+let uiBlocking = false;         // true while a modal is open: movement input is ignored
+
 // Force-load Font Awesome WebFonts into memory before canvas draws
 if (document.fonts) {
     Promise.all([
@@ -48,10 +54,7 @@ const FIXED_RADIUS = 14;
 const FA_CANVAS_FONT = '900 11px "Font Awesome 6 Free", "Font Awesome 5 Free", "FontAwesome", sans-serif';
 
 function resizeCanvas() {
-    // Leave room below the arena for the joystick (100px + gaps) so they never overlap.
-    const JOYSTICK_ROOM = 270;
-    let size = Math.min(window.innerWidth, window.innerHeight * 0.60, window.innerHeight - JOYSTICK_ROOM);
-    size = Math.max(200, size);
+    let size = Math.min(window.innerWidth, window.innerHeight * 0.60);
     canvas.width = size;
     canvas.height = size;
     
@@ -83,21 +86,7 @@ function resizeCanvas() {
         }
     }
 }
-// Places the joystick just under the arena, centered in the free space below it.
-// Looks the element up itself because this can run before joystickZone is declared.
-function positionJoystick() {
-    const zone = document.getElementById('joystick-zone');
-    if (!zone) return;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.height) return; // game screen still hidden; showGameScreen() calls this again
-    const zoneHeight = zone.offsetHeight || 100;
-    const free = window.innerHeight - rect.bottom;
-    const gap = Math.min(28, Math.max(12, (free - zoneHeight) / 2));
-    zone.style.bottom = 'auto';
-    zone.style.top = (rect.bottom + gap) + 'px';
-}
-
-window.addEventListener('resize', () => { resizeCanvas(); positionJoystick(); });
+window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
 
 window.addEventListener('beforeunload', () => {
@@ -109,6 +98,7 @@ const joystickStick = document.getElementById('joystick-stick');
 
 if (joystickZone) {
     joystickZone.style.position = "absolute";
+    joystickZone.style.bottom = "8%";
     joystickZone.style.left = "50%";
     joystickZone.style.transform = "translateX(-50%)";
 }
@@ -124,24 +114,12 @@ const keysPressed = {
     ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false
 };
 
-// Single letters are lowercased so WASD still works with Caps Lock / Shift on.
-function normalizeKey(key) {
-    return key.length === 1 ? key.toLowerCase() : key;
-}
-
 window.addEventListener('keydown', (e) => {
-    const k = normalizeKey(e.key);
-    if (k in keysPressed) keysPressed[k] = true;
+    if (e.key in keysPressed) keysPressed[e.key] = true;
 });
 
 window.addEventListener('keyup', (e) => {
-    const k = normalizeKey(e.key);
-    if (k in keysPressed) keysPressed[k] = false;
-});
-
-// Don't leave keys "stuck down" if the window loses focus mid-press.
-window.addEventListener('blur', () => {
-    for (const k in keysPressed) keysPressed[k] = false;
+    if (e.key in keysPressed) keysPressed[e.key] = false;
 });
 
 if (joystickZone) {
@@ -246,22 +224,26 @@ socket.on('connect', () => {
             players[myId].id = myId;
             if (previousId !== myId) delete players[previousId];
         }
-        socket.timeout(3000).emit('playerJoin', {
+        socket.timeout(5000).emit('playerJoin', {
             name: myUsername,
             color: myChosenColor,
-            radius: FIXED_RADIUS
+            radius: FIXED_RADIUS,
+            mode: joinSession.mode,
+            code: joinSession.code
         }, (err, res) => {
-            // Only bounce back to login on an explicit rejection; no reply
-            // just means an older server that doesn't confirm joins.
-            if (res && !res.ok) {
-                const colorTaken = res.reason === 'color_taken';
-                if (colorTaken && res.suggestedColor) {
+            // Only bounce back to the start screen on an explicit rejection.
+            if (res && res.ok) {
+                currentRoom = res.room || currentRoom;
+                updateRoomHud();
+            } else if (res && !res.ok) {
+                if (res.reason === 'color_taken' && res.suggestedColor) {
                     const picker = document.getElementById('color-picker');
-                    if (picker) picker.value = res.suggestedColor;
+                    if (picker) {
+                        picker.value = res.suggestedColor;
+                        picker.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
                 }
-                showLoginScreen(colorTaken
-                    ? 'That color is already taken. Pick another one to rejoin.'
-                    : 'Could not rejoin the arena. Please join again.');
+                showLoginScreen(describeJoinError(res, 'rejoin'));
             }
         });
     }
@@ -318,12 +300,20 @@ socket.on('syncCooldown', (cooldownTime) => {
     tagCooldown = cooldownTime;
 });
 
+socket.on('roomInfo', (info) => {
+    if (!isPlaying) return;
+    currentRoom = info;
+    updateRoomHud();
+});
+
+let toastTimer = null;
 socket.on('systemMessage', (msg) => {
     const notifyBox = document.getElementById('notification-box');
     if (notifyBox) {
         notifyBox.innerHTML = msg;
         notifyBox.style.opacity = "1";
-        setTimeout(() => { notifyBox.style.opacity = "0"; }, 3500);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { notifyBox.style.opacity = "0"; }, 3500);
     }
 });
 
@@ -339,83 +329,151 @@ function showGameScreen() {
     const gameContainer = document.getElementById('game-container');
     if (loginScreen) loginScreen.style.setProperty('display', 'none', 'important');
     if (gameContainer) gameContainer.style.setProperty('display', 'flex', 'important');
-    positionJoystick();
+    document.body.classList.add('is-playing');
 }
 
 function showLoginScreen(message) {
     isPlaying = false;
     players = {};
     tagCooldown = 0;
+    currentRoom = null;
+    joinSession = { mode: 'public', code: null };
+    uiBlocking = false;
     resetJoystick();
+    clearKeys();
+    updateRoomHud();
     const loginScreen = document.getElementById('login-screen');
     const gameContainer = document.getElementById('game-container');
     if (gameContainer) gameContainer.style.removeProperty('display');
     if (loginScreen) loginScreen.style.removeProperty('display');
+    document.body.classList.remove('is-playing');
+    window.dispatchEvent(new CustomEvent('tagmania:home'));
     setLoginError(message);
+}
+
+// Shows the private game code (and player count) at the top of the screen.
+function updateRoomHud() {
+    const box = document.getElementById('room-code-box');
+    if (!box) return;
+    const isPrivate = !!(isPlaying && currentRoom && currentRoom.isPrivate && currentRoom.code);
+    box.hidden = !isPrivate;
+    if (!isPrivate) return;
+    const codeEl = document.getElementById('room-code-text');
+    const countEl = document.getElementById('room-count');
+    if (codeEl) codeEl.textContent = currentRoom.code;
+    if (countEl) countEl.textContent = `${currentRoom.count}/${currentRoom.max || MAX_PLAYERS}`;
+}
+
+function clearKeys() {
+    for (const k in keysPressed) keysPressed[k] = false;
+}
+
+// Leaves the current game (server keeps the connection open) and returns to the start screen.
+function leaveToHome() {
+    if (socket.connected) socket.emit('leaveRoom');
+    showLoginScreen();
+}
+
+function describeJoinError(res, context) {
+    switch (res && res.reason) {
+        case 'color_taken':
+            return context === 'rejoin'
+                ? 'That color is already taken. Pick another one to rejoin.'
+                : 'That color is already taken in this game. We picked a free one for you.';
+        case 'room_not_found':
+            return context === 'rejoin'
+                ? 'Your private game has ended. Start or join a new one.'
+                : "We couldn't find a private game with that code.";
+        case 'room_full':
+            return `That private game is full (${MAX_PLAYERS}/${MAX_PLAYERS} players).`;
+        case 'rate_limited':
+            return res.retryAfter
+                ? `Too many attempts. Try again in ${res.retryAfter}s.`
+                : 'Too many attempts. Please wait a moment and try again.';
+        case 'server_busy':
+            return 'The arena is busy right now. Please try again shortly.';
+        case 'not_connected':
+        case 'no_response':
+            return "Couldn't reach the arena server. Please try again.";
+        default:
+            return context === 'rejoin'
+                ? 'Could not rejoin the arena. Please join again.'
+                : "Couldn't join the arena. Please try again.";
+    }
 }
 
 let joinPending = false;
 
-// Default avatar color (also guards against browsers restoring a stale value on reload).
-const initialColorPicker = document.getElementById('color-picker');
-if (initialColorPicker) initialColorPicker.value = myChosenColor;
-
-const startBtn = document.getElementById('start-btn');
-if (startBtn) {
-    startBtn.addEventListener('click', () => {
-        if (!myId) return alert("Connecting to server...");
-        if (joinPending) return;
+// Joins a game and resolves with the server's reply ({ ok: true, ... } or { ok: false, reason }).
+//   mode 'public'  -> matchmaking: fills a game up to MAX_PLAYERS, then opens a new one
+//   mode 'private' -> joins the private game with the given 6-digit code
+function attemptJoin({ mode, code }) {
+    return new Promise((resolve) => {
+        if (!myId || !socket.connected) return resolve({ ok: false, reason: 'not_connected' });
 
         const nameInput = document.getElementById('username-input')?.value.trim();
         const colorPicker = document.getElementById('color-picker');
         const chosenName = nameInput || myUsername;
         const chosenColor = colorPicker ? colorPicker.value : myChosenColor;
 
-        setLoginError('');
-        joinPending = true;
-
-        socket.timeout(3000).emit('playerJoin', {
+        socket.timeout(5000).emit('playerJoin', {
             name: chosenName,
             color: chosenColor,
-            radius: FIXED_RADIUS
+            radius: FIXED_RADIUS,
+            mode: mode,
+            code: code || null
         }, (err, res) => {
-            joinPending = false;
+            if (err || !res) return resolve({ ok: false, reason: 'no_response' });
 
-            // No reply while still connected means the server is an older version
-            // that doesn't confirm joins. It has still registered the player, so
-            // just join (color uniqueness is only enforced by the updated server).
-            if (err && !socket.connected) {
-                setLoginError("Couldn't reach the arena server. Please try again.");
-                return;
-            }
-
-            if (res && !res.ok) {
-                if (res.reason === 'color_taken') {
-                    if (colorPicker && res.suggestedColor) colorPicker.value = res.suggestedColor;
-                    setLoginError('That color is already taken by another player. We picked a free one for you.');
-                } else {
-                    setLoginError("Couldn't join the arena. Please try again.");
+            if (!res.ok) {
+                if (res.reason === 'color_taken' && res.suggestedColor && colorPicker) {
+                    colorPicker.value = res.suggestedColor;
+                    colorPicker.dispatchEvent(new Event('change', { bubbles: true }));   // re-theme the site
                 }
-                return;
+                return resolve(res);
             }
 
             myUsername = chosenName;
             myChosenColor = chosenColor;
+            joinSession = { mode: mode, code: res.room && res.room.isPrivate ? res.room.code : null };
+            currentRoom = res.room || null;
+
+            if (window.TagManiaConsent) {
+                window.TagManiaConsent.savePrefs({ name: chosenName, color: chosenColor });
+            }
 
             showGameScreen();
 
-            let spawnPixel = tileSize * 1.5;
+            // The server hands out a spawn point (every player in a game gets a different one).
+            const spawn = res.spawn || { x: tileSize * 1.5 * (MAP_UNITS / canvas.width), y: tileSize * 1.5 * (MAP_UNITS / canvas.height) };
             players[myId] = {
                 id: myId,
                 name: myUsername,
                 color: myChosenColor,
                 radius: dynamicRadius,
-                x: spawnPixel,
-                y: spawnPixel,
+                x: (spawn.x / MAP_UNITS) * canvas.width,
+                y: (spawn.y / MAP_UNITS) * canvas.height,
                 isIt: false
             };
             isPlaying = true;
+            updateRoomHud();
+            resolve(res);
         });
+    });
+}
+
+const startBtn = document.getElementById('start-btn');
+if (startBtn) {
+    startBtn.addEventListener('click', async () => {
+        if (!myId) return setLoginError('Connecting to server...');
+        if (joinPending) return;
+
+        setLoginError('');
+        joinPending = true;
+        const res = await attemptJoin({ mode: 'public' });
+        joinPending = false;
+
+        if (!res.ok) setLoginError(describeJoinError(res, 'join'));
     });
 }
 
@@ -450,7 +508,7 @@ function gameLoop() {
             }
         }
 
-        if (isMeFrozen) {
+        if (isMeFrozen || uiBlocking) {
             currentMoveX = 0;
             currentMoveY = 0;
         }
@@ -598,3 +656,17 @@ if (document.fonts) {
 } else {
     requestAnimationFrame(gameLoop);
 }
+
+// Small surface for menu.js (home / private game dialogs).
+window.TagManiaGame = {
+    MAX_PLAYERS,
+    attemptJoin,
+    leaveToHome,
+    describeJoinError,
+    isPlaying: () => isPlaying,
+    getRoom: () => currentRoom,
+    setUiBlocking(blocking) {
+        uiBlocking = !!blocking;
+        if (uiBlocking) { clearKeys(); resetJoystick(); }
+    }
+};
