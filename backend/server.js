@@ -1,5 +1,6 @@
 const express = require('express');
 const http = require('http');
+const crypto = require('crypto');
 const { Server } = require('socket.io');
 const cors = require('cors');
 
@@ -11,8 +12,24 @@ const io = new Server(server, {
     cors: { origin: "*", methods: ["GET", "POST"] }
 });
 
-let activePlayers = {};
-let tagCooldown = 0;
+// ---------------------------------------------------------------------------
+// Rooms
+// Every game lives in its own room. A room holds at most MAX_PLAYERS_PER_ROOM
+// human players (the practice bot never counts toward the cap).
+//   - Public rooms are matched automatically; when every public room is full a
+//     brand new one is created.
+//   - Private rooms are created on request and joined with a 6-digit code.
+// ---------------------------------------------------------------------------
+const MAX_PLAYERS_PER_ROOM = 5;
+const MAX_ROOMS = 200;                          // hard ceiling so the server can't be flooded
+const PRIVATE_RESERVE_TTL_MS = 10 * 60 * 1000;  // a code nobody has joined yet lives 10 min
+const PRIVATE_EMPTY_GRACE_MS = 2 * 60 * 1000;   // an emptied private room lives 2 min (reconnects)
+const JOIN_FAIL_LIMIT = 8;                      // wrong-code guesses allowed per window...
+const JOIN_FAIL_WINDOW_MS = 60 * 1000;          // ...per connection
+
+const rooms = new Map();         // roomId -> room
+const privateRooms = new Map();  // 6-digit code -> room
+
 const BOT_ID = "SERVER_BOT_999";
 const FIXED_RADIUS = 14; 
 const wallThickness = 16;
@@ -20,6 +37,11 @@ const DEFAULT_COLOR = "#4faafe";
 const SUGGESTED_COLORS = [
     "#4faafe", "#ff9f43", "#1dd1a1", "#feca57", "#a55eea", "#ff6b81",
     "#48dbfb", "#badc58", "#e056fd", "#f78fb3", "#7ed6df", "#f8a5c2"
+];
+
+// Open maze cells, one per possible player, so a full room never stacks everyone on one pixel.
+const SPAWN_POINTS = [
+    { x: 60, y: 60 }, { x: 540, y: 540 }, { x: 540, y: 60 }, { x: 60, y: 540 }, { x: 300, y: 300 }
 ];
 
 const mazeGrid = [
@@ -130,51 +152,146 @@ function checkLineOfSight(x1, y1, x2, y2) {
     return true;
 }
 
-// Names are broadcast to every client and rendered as HTML in the notification
-// box, so strip anything that could be markup and enforce the 30-char limit
-// server-side (the input's maxlength is only a client-side hint).
-function sanitizeName(name) {
-    const clean = String(name == null ? '' : name).replace(/[<>&"'`]/g, '').trim().slice(0, 30);
-    return clean || "Player";
-}
-
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 function normalizeColor(color) {
     return (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) ? color.toLowerCase() : DEFAULT_COLOR;
 }
 
-// True if any player (or the bot) other than `exceptId` is already using this color.
-function isColorTaken(color, exceptId) {
-    return Object.values(activePlayers).some(p =>
+// Names are echoed into HTML system messages on the client, so strip anything
+// that could carry markup (and bidi-override tricks) before they go any further.
+function sanitizeName(name) {
+    if (typeof name !== 'string') return "Player";
+    const clean = name
+        .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069<>&"'`]/g, '')
+        .trim()
+        .slice(0, 30);
+    return clean || "Player";
+}
+
+function humanIdsOf(room) {
+    return Object.keys(room.players).filter(id => id !== BOT_ID);
+}
+
+function humanCount(room) {
+    return humanIdsOf(room).length;
+}
+
+// True if any player (or the bot) in this room other than `exceptId` is already using this color.
+function isColorTaken(room, color, exceptId) {
+    return Object.values(room.players).some(p =>
         p.id !== exceptId && String(p.color).toLowerCase() === color
     );
 }
 
-function suggestFreeColor(exceptId) {
+function suggestFreeColor(room, exceptId) {
     for (let c of SUGGESTED_COLORS) {
-        if (!isColorTaken(c, exceptId)) return c;
+        if (!isColorTaken(room, c, exceptId)) return c;
     }
     let c;
     do {
         c = '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
-    } while (isColorTaken(c, exceptId));
+    } while (isColorTaken(room, c, exceptId));
     return c;
 }
 
-function ensureSomeoneIsIt() {
-    let ids = Object.keys(activePlayers);
+// Spawn on whichever open cell is farthest from everybody already in the room.
+function pickSpawn(room) {
+    const others = Object.values(room.players);
+    let best = SPAWN_POINTS[0];
+    let bestScore = -1;
+    for (const point of SPAWN_POINTS) {
+        let nearest = Infinity;
+        for (const p of others) {
+            nearest = Math.min(nearest, Math.hypot(point.x - p.x, point.y - p.y));
+        }
+        if (nearest > bestScore) { bestScore = nearest; best = point; }
+    }
+    return { x: best.x, y: best.y };
+}
+
+// ---------------------------------------------------------------------------
+// Room lifecycle
+// ---------------------------------------------------------------------------
+function createRoom({ isPrivate, code = null }) {
+    const id = isPrivate ? `private:${code}` : `public:${crypto.randomUUID()}`;
+    const room = {
+        id,
+        code,
+        isPrivate,
+        players: {},
+        tagCooldown: 0,
+        expiresAt: null,      // set while a private room has no humans in it
+        reservedBy: null      // socket id that generated the code (until someone joins)
+    };
+    rooms.set(id, room);
+    if (isPrivate) privateRooms.set(code, room);
+    return room;
+}
+
+function deleteRoom(room) {
+    rooms.delete(room.id);
+    if (room.isPrivate) privateRooms.delete(room.code);
+}
+
+function generatePrivateCode() {
+    for (let attempt = 0; attempt < 50; attempt++) {
+        const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+        if (!privateRooms.has(code)) return code;
+    }
+    return null;
+}
+
+// Fullest public room that still has space (and a free color) so players
+// cluster together instead of being spread thin across empty games.
+function findPublicRoom(color) {
+    let best = null;
+    let bestCount = -1;
+    for (const room of rooms.values()) {
+        if (room.isPrivate) continue;
+        const count = humanCount(room);
+        if (count >= MAX_PLAYERS_PER_ROOM) continue;
+        if (isColorTaken(room, color, null)) continue;
+        if (count > bestCount) { best = room; bestCount = count; }
+    }
+    if (best) return best;
+    if (rooms.size >= MAX_ROOMS) return null;
+    return createRoom({ isPrivate: false });
+}
+
+function roomSummary(room) {
+    return {
+        code: room.isPrivate ? room.code : null,
+        isPrivate: room.isPrivate,
+        count: humanCount(room),
+        max: MAX_PLAYERS_PER_ROOM
+    };
+}
+
+function emitRoomInfo(room) {
+    io.to(room.id).emit('roomInfo', roomSummary(room));
+}
+
+function ensureSomeoneIsIt(room) {
+    let ids = Object.keys(room.players);
     if (ids.length === 0) return;
     
-    let itCount = ids.filter(id => activePlayers[id].isIt).length;
+    let itCount = ids.filter(id => room.players[id].isIt).length;
     if (itCount === 0) {
-        if (activePlayers[BOT_ID]) activePlayers[BOT_ID].isIt = true;
-        else activePlayers[ids[0]].isIt = true;
+        if (room.players[BOT_ID]) room.players[BOT_ID].isIt = true;
+        else room.players[ids[0]].isIt = true;
     }
 }
 
-function handleBotSpawningAndRemoval() {
-    let humanIds = Object.keys(activePlayers).filter(id => id !== BOT_ID);
-    if (humanIds.length <= 1 && !activePlayers[BOT_ID]) {
-        activePlayers[BOT_ID] = {
+function handleBotSpawningAndRemoval(room) {
+    let humanIds = humanIdsOf(room);
+    if (humanIds.length === 0) {
+        delete room.players[BOT_ID];
+        return;
+    }
+    if (humanIds.length === 1 && !room.players[BOT_ID]) {
+        room.players[BOT_ID] = {
             id: BOT_ID,
             name: "Practice Bot",
             isBot: true,
@@ -186,11 +303,11 @@ function handleBotSpawningAndRemoval() {
             dirX: -1,
             dirY: 0
         };
-        if(humanIds.length === 1) activePlayers[humanIds[0]].isIt = false;
-    } else if (humanIds.length > 1 && activePlayers[BOT_ID]) {
-        delete activePlayers[BOT_ID];
+        room.players[humanIds[0]].isIt = false;
+    } else if (humanIds.length > 1 && room.players[BOT_ID]) {
+        delete room.players[BOT_ID];
     }
-    ensureSomeoneIsIt();
+    ensureSomeoneIsIt(room);
 }
 
 function checkBotWallCollision(px, py, radius) {
@@ -228,87 +345,256 @@ function tryMoveBot(bot, nextX, nextY) {
     return false;
 }
 
-io.on('connection', (socket) => {
-    socket.on('playerJoin', (data, ack) => {
-        const reply = typeof ack === 'function' ? ack : () => {};
-        data = data || {};
-        const color = normalizeColor(data.color);
+// Removes a socket from whatever room it is in. Used by "leave", disconnect and re-joins.
+function leaveCurrentRoom(socket) {
+    const roomId = socket.data.roomId;
+    if (!roomId) return;
+    socket.data.roomId = null;
+    socket.leave(roomId);
 
-        if (isColorTaken(color, socket.id)) {
-            reply({ ok: false, reason: 'color_taken', suggestedColor: suggestFreeColor(socket.id) });
+    const room = rooms.get(roomId);
+    if (!room) return;
+    const leaving = room.players[socket.id];
+    if (!leaving) return;
+
+    delete room.players[socket.id];
+    io.to(room.id).emit('systemMessage', `<i class="fa-solid fa-right-from-bracket"></i> ${leaving.name} left.`);
+
+    if (humanCount(room) === 0) {
+        delete room.players[BOT_ID];
+        if (room.isPrivate) {
+            room.expiresAt = Date.now() + PRIVATE_EMPTY_GRACE_MS;
+        } else {
+            deleteRoom(room);
+        }
+        return;
+    }
+
+    if (leaving.isIt) ensureSomeoneIsIt(room);
+    handleBotSpawningAndRemoval(room);
+    emitRoomInfo(room);
+    io.to(room.id).emit('syncPlayers', room.players);
+}
+
+// A generated private code that nobody has used yet is thrown away when its
+// creator backs out, joins somewhere else, or disconnects.
+function releaseReservedRoom(socket) {
+    const code = socket.data.reservedCode;
+    if (!code) return;
+    socket.data.reservedCode = null;
+    const room = privateRooms.get(code);
+    if (room && room.reservedBy === socket.id && humanCount(room) === 0) {
+        deleteRoom(room);
+    }
+}
+
+function throttleJoinAttempts(socket) {
+    const now = Date.now();
+    const recent = (socket.data.joinFailures || []).filter(t => now - t < JOIN_FAIL_WINDOW_MS);
+    socket.data.joinFailures = recent;
+    if (recent.length >= JOIN_FAIL_LIMIT) {
+        return Math.ceil((JOIN_FAIL_WINDOW_MS - (now - recent[0])) / 1000);
+    }
+    return 0;
+}
+
+function recordJoinFailure(socket) {
+    (socket.data.joinFailures = socket.data.joinFailures || []).push(Date.now());
+}
+
+// ---------------------------------------------------------------------------
+// HTTP (handy for uptime pings / Render health checks)
+// ---------------------------------------------------------------------------
+app.get(['/', '/health'], (req, res) => {
+    res.json({ status: 'ok', game: 'tag-mania', rooms: rooms.size });
+});
+
+// ---------------------------------------------------------------------------
+// Sockets
+// ---------------------------------------------------------------------------
+io.on('connection', (socket) => {
+    socket.data.roomId = null;
+
+    // Reserve a private room and hand the creator its 6-digit code.
+    socket.on('createPrivateRoom', (data, ack) => {
+        const reply = typeof ack === 'function' ? ack : () => {};
+
+        const now = Date.now();
+        const recent = (socket.data.createStamps || []).filter(t => now - t < 60 * 1000);
+        if (recent.length >= 5) {
+            reply({ ok: false, reason: 'rate_limited' });
+            return;
+        }
+        socket.data.createStamps = [...recent, now];
+
+        releaseReservedRoom(socket);
+
+        if (rooms.size >= MAX_ROOMS) {
+            reply({ ok: false, reason: 'server_busy' });
+            return;
+        }
+        const code = generatePrivateCode();
+        if (!code) {
+            reply({ ok: false, reason: 'server_busy' });
             return;
         }
 
-        activePlayers[socket.id] = { id: socket.id, name: sanitizeName(data.name), color: color, x: 60, y: 60, radius: FIXED_RADIUS, isIt: false };
-        handleBotSpawningAndRemoval();
-        io.emit('systemMessage', `<i class="fa-solid fa-bullhorn"></i> ${activePlayers[socket.id].name} joined the arena!`);
-        io.emit('syncPlayers', activePlayers);
-        reply({ ok: true, color: color });
+        const room = createRoom({ isPrivate: true, code });
+        room.reservedBy = socket.id;
+        room.expiresAt = now + PRIVATE_RESERVE_TTL_MS;
+        socket.data.reservedCode = code;
+        reply({ ok: true, code, max: MAX_PLAYERS_PER_ROOM });
+    });
+
+    socket.on('cancelPrivateRoom', () => {
+        releaseReservedRoom(socket);
+    });
+
+    socket.on('playerJoin', (data, ack) => {
+        const reply = typeof ack === 'function' ? ack : () => {};
+        data = (data && typeof data === 'object') ? data : {};
+
+        const name = sanitizeName(data.name);
+        const color = normalizeColor(data.color);
+        const wantsPrivate = data.mode === 'private';
+        const code = typeof data.code === 'string' ? data.code.trim() : '';
+
+        let room = null;
+
+        if (wantsPrivate) {
+            const wait = throttleJoinAttempts(socket);
+            if (wait > 0) {
+                reply({ ok: false, reason: 'rate_limited', retryAfter: wait });
+                return;
+            }
+            if (!/^\d{6}$/.test(code)) {
+                recordJoinFailure(socket);
+                reply({ ok: false, reason: 'room_not_found' });
+                return;
+            }
+            room = privateRooms.get(code);
+            if (!room) {
+                recordJoinFailure(socket);
+                reply({ ok: false, reason: 'room_not_found' });
+                return;
+            }
+            const alreadyInside = socket.data.roomId === room.id;
+            if (!alreadyInside && humanCount(room) >= MAX_PLAYERS_PER_ROOM) {
+                reply({ ok: false, reason: 'room_full' });
+                return;
+            }
+            if (isColorTaken(room, color, socket.id)) {
+                reply({ ok: false, reason: 'color_taken', suggestedColor: suggestFreeColor(room, socket.id) });
+                return;
+            }
+        }
+
+        // Past this point the join will go through: tidy up anything from before.
+        if (socket.data.reservedCode && !(wantsPrivate && socket.data.reservedCode === code)) {
+            releaseReservedRoom(socket);
+        }
+        if (socket.data.roomId && (!room || socket.data.roomId !== room.id)) {
+            leaveCurrentRoom(socket);
+        }
+
+        if (!wantsPrivate) {
+            room = findPublicRoom(color);
+            if (!room) {
+                reply({ ok: false, reason: 'server_busy' });
+                return;
+            }
+        }
+
+        const spawn = socket.data.roomId === room.id && room.players[socket.id]
+            ? { x: room.players[socket.id].x, y: room.players[socket.id].y }
+            : pickSpawn(room);
+
+        room.players[socket.id] = { id: socket.id, name: name, color: color, x: spawn.x, y: spawn.y, radius: FIXED_RADIUS, isIt: false };
+        room.expiresAt = null;
+        room.reservedBy = null;
+        socket.data.roomId = room.id;
+        socket.data.reservedCode = null;
+        socket.join(room.id);
+
+        handleBotSpawningAndRemoval(room);
+        io.to(room.id).emit('systemMessage', `<i class="fa-solid fa-bullhorn"></i> ${name} joined the arena!`);
+        emitRoomInfo(room);
+        io.to(room.id).emit('syncPlayers', room.players);
+        socket.emit('syncCooldown', room.tagCooldown);
+        reply({ ok: true, color: color, spawn: spawn, room: roomSummary(room) });
     });
 
     socket.on('playerMove', (data) => {
-        if (!data || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
-        if (activePlayers[socket.id]) {
-            activePlayers[socket.id].x = data.x;
-            activePlayers[socket.id].y = data.y;
-            
-            if (activePlayers[socket.id].isIt && tagCooldown === 0) {
-                for (let id in activePlayers) {
-                    if (id !== socket.id) {
-                        let target = activePlayers[id];
-                        let dist = Math.sqrt((activePlayers[socket.id].x - target.x)**2 + (activePlayers[socket.id].y - target.y)**2);
-                        if (dist < (FIXED_RADIUS * 2)) {
-                            activePlayers[socket.id].isIt = false;
-                            target.isIt = true;
-                            tagCooldown = 3000; 
-                            io.emit('systemMessage', `<i class="fa-solid fa-burst"></i> ${activePlayers[socket.id].name} tagged ${target.name}! 3s FREEZE! <i class="fa-solid fa-snowflake"></i>`);
-                            io.emit('syncCooldown', tagCooldown);
-                            break;
-                        }
+        const room = rooms.get(socket.data.roomId);
+        const me = room && room.players[socket.id];
+        if (!me || !data) return;
+
+        const x = Number(data.x);
+        const y = Number(data.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        me.x = Math.max(0, Math.min(MAP_SIZE, x));
+        me.y = Math.max(0, Math.min(MAP_SIZE, y));
+
+        if (me.isIt && room.tagCooldown === 0) {
+            for (let id in room.players) {
+                if (id !== socket.id) {
+                    let target = room.players[id];
+                    let dist = Math.sqrt((me.x - target.x)**2 + (me.y - target.y)**2);
+                    if (dist < (FIXED_RADIUS * 2)) {
+                        me.isIt = false;
+                        target.isIt = true;
+                        room.tagCooldown = 3000; 
+                        io.to(room.id).emit('systemMessage', `<i class="fa-solid fa-burst"></i> ${me.name} tagged ${target.name}! 3s FREEZE! <i class="fa-solid fa-snowflake"></i>`);
+                        io.to(room.id).emit('syncCooldown', room.tagCooldown);
+                        break;
                     }
                 }
             }
-            io.emit('syncPlayers', activePlayers);
         }
+        // Positions are broadcast to the room by the game loop below.
+    });
+
+    // "Return to home": leave the game but keep the connection open.
+    socket.on('leaveRoom', () => {
+        leaveCurrentRoom(socket);
     });
 
     socket.on('disconnect', () => {
-        if (activePlayers[socket.id]) {
-            io.emit('systemMessage', `<i class="fa-solid fa-right-from-bracket"></i> ${activePlayers[socket.id].name} left.`);
-            let wasIt = activePlayers[socket.id].isIt;
-            delete activePlayers[socket.id];
-            if (wasIt) ensureSomeoneIsIt();
-        }
-        handleBotSpawningAndRemoval();
-        io.emit('syncPlayers', activePlayers);
+        releaseReservedRoom(socket);
+        leaveCurrentRoom(socket);
     });
 });
 
-setInterval(() => {
-    if (tagCooldown > 0) {
-        tagCooldown -= 16.67;
-        if (tagCooldown < 0) {
-            tagCooldown = 0;
-            io.emit('syncCooldown', 0);
+// ---------------------------------------------------------------------------
+// Game loop: bot AI, freeze timer and state broadcast, one room at a time
+// ---------------------------------------------------------------------------
+function tickRoom(room) {
+    const players = room.players;
+
+    if (room.tagCooldown > 0) {
+        room.tagCooldown -= 16.67;
+        if (room.tagCooldown < 0) {
+            room.tagCooldown = 0;
+            io.to(room.id).emit('syncCooldown', 0);
         }
     }
 
-    if (activePlayers[BOT_ID]) {
-        let bot = activePlayers[BOT_ID];
+    if (players[BOT_ID]) {
+        let bot = players[BOT_ID];
         let targetPlayer = null;
         let minDist = 999999;
         
-        for (let id in activePlayers) {
+        for (let id in players) {
             if (id !== BOT_ID) {
-                let dist = Math.sqrt((activePlayers[id].x - bot.x)**2 + (activePlayers[id].y - bot.y)**2);
-                if (dist < minDist) { minDist = dist; targetPlayer = activePlayers[id]; }
+                let dist = Math.sqrt((players[id].x - bot.x)**2 + (players[id].y - bot.y)**2);
+                if (dist < minDist) { minDist = dist; targetPlayer = players[id]; }
             }
         }
 
-        let currentSpeed = (bot.isIt && tagCooldown > 0) ? 0 : 3.8; 
+        let currentSpeed = (bot.isIt && room.tagCooldown > 0) ? 0 : 3.8; 
         
         let hasLOS = targetPlayer ? checkLineOfSight(bot.x, bot.y, targetPlayer.x, targetPlayer.y) : false;
-        let isLunging = (bot.isIt && tagCooldown === 0 && targetPlayer && minDist < 160 && hasLOS);
+        let isLunging = (bot.isIt && room.tagCooldown === 0 && targetPlayer && minDist < 160 && hasLOS);
 
         if (currentSpeed > 0) {
             if (isLunging && targetPlayer) {
@@ -366,16 +652,16 @@ setInterval(() => {
         if (bot.x > MAP_SIZE) bot.x -= MAP_SIZE;
         if (bot.x < 0) bot.x += MAP_SIZE;
 
-        if (bot.isIt && tagCooldown === 0) {
-            for (let id in activePlayers) {
+        if (bot.isIt && room.tagCooldown === 0) {
+            for (let id in players) {
                 if (id !== BOT_ID) {
-                    let p = activePlayers[id];
+                    let p = players[id];
                     let dist = Math.sqrt((bot.x - p.x)**2 + (bot.y - p.y)**2);
                     if (dist < (FIXED_RADIUS * 2)) {
                         bot.isIt = false; p.isIt = true; 
-                        tagCooldown = 3000; 
-                        io.emit('systemMessage', `<i class="fa-solid fa-burst"></i> Bot tagged ${p.name}! 3s FREEZE! <i class="fa-solid fa-snowflake"></i>`);
-                        io.emit('syncCooldown', tagCooldown);
+                        room.tagCooldown = 3000; 
+                        io.to(room.id).emit('systemMessage', `<i class="fa-solid fa-burst"></i> Bot tagged ${p.name}! 3s FREEZE! <i class="fa-solid fa-snowflake"></i>`);
+                        io.to(room.id).emit('syncCooldown', room.tagCooldown);
                         break;
                     }
                 }
@@ -383,8 +669,21 @@ setInterval(() => {
         }
     }
     
-    ensureSomeoneIsIt();
-    io.emit('syncPlayers', activePlayers);
+    ensureSomeoneIsIt(room);
+    io.to(room.id).emit('syncPlayers', players);
+}
+
+setInterval(() => {
+    const now = Date.now();
+    for (const room of rooms.values()) {
+        // Expire private rooms nobody joined (or everybody left).
+        if (room.expiresAt && now >= room.expiresAt && humanCount(room) === 0) {
+            deleteRoom(room);
+            continue;
+        }
+        if (Object.keys(room.players).length === 0) continue;
+        tickRoom(room);
+    }
 }, 16.67);
 
 const PORT = process.env.PORT || 3000;
