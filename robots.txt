@@ -1,0 +1,9 @@
+# Tag Mania - https://tag-mania.jymer1102.com/
+# Everything public is open to crawlers (CSS/JS included so pages render for search engines).
+
+User-agent: *
+Allow: /
+Disallow: /backend/
+Disallow: /404.html
+
+Sitemap: https://tag-mania.jymer1102.com/sitemap.xml
