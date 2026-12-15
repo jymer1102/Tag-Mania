@@ -86,7 +86,27 @@ function resizeCanvas() {
         }
     }
 }
-window.addEventListener('resize', resizeCanvas);
+// The joystick sits under the map, never on it: it is placed from the map's real bottom edge
+// (not a % of the screen), centered in the free space with at least a small gap.
+function positionJoystick() {
+    const zone = document.getElementById('joystick-zone');
+    const container = document.getElementById('game-container');
+    if (!zone || !container || getComputedStyle(container).display === 'none') return;
+
+    const containerRect = container.getBoundingClientRect();
+    const mapRect = canvas.getBoundingClientRect();
+    const zoneSize = zone.getBoundingClientRect().height || 104;
+    const free = containerRect.bottom - mapRect.bottom;              // room below the map
+    const gap = Math.max(14, Math.min(40, (free - zoneSize) / 2));   // 14px minimum
+    const lowestTop = containerRect.height - zoneSize - 8;           // keep 8px above the screen edge
+    const top = Math.min(mapRect.bottom - containerRect.top + gap, lowestTop);
+
+    zone.style.bottom = 'auto';
+    zone.style.top = Math.round(top) + 'px';
+}
+
+window.addEventListener('resize', () => { resizeCanvas(); positionJoystick(); });
+window.addEventListener('orientationchange', () => setTimeout(positionJoystick, 250));
 resizeCanvas();
 
 window.addEventListener('beforeunload', () => {
@@ -98,8 +118,7 @@ const joystickStick = document.getElementById('joystick-stick');
 
 if (joystickZone) {
     joystickZone.style.position = "absolute";
-    joystickZone.style.bottom = "8%";
-    joystickZone.style.left = "50%";
+    joystickZone.style.left = "50%";   // vertical position: see positionJoystick()
     joystickZone.style.transform = "translateX(-50%)";
 }
 
@@ -330,6 +349,7 @@ function showGameScreen() {
     if (loginScreen) loginScreen.style.setProperty('display', 'none', 'important');
     if (gameContainer) gameContainer.style.setProperty('display', 'flex', 'important');
     document.body.classList.add('is-playing');
+    positionJoystick();
 }
 
 function showLoginScreen(message) {
