@@ -2,7 +2,7 @@
 
 # Tag Mania
 
-![README Banner](favicon.png)
+![README Banner](/images/icons/favicon.png)
 
 ---
 
